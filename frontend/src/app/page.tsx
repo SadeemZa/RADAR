@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import "./radar.css";
 
 type CaseItem = {
-  id: number;
+  id: string;
   title: string;
   cve_id: string | null;
   summary: string | null;
@@ -15,8 +15,79 @@ type CaseItem = {
   created_at: string;
 };
 
-const API_URL = (process.env.NEXT_PUBLIC_RADAR_API_URL ?? "http://127.0.0.1:8000").replace(/\/$/, "");
+type NvdNode = {
+  cpeMatch?: Array<{ criteria?: string }>;
+  nodes?: NvdNode[];
+};
+
+type NvdCve = {
+  id: string;
+  descriptions?: Array<{ lang: string; value: string }>;
+  published?: string;
+  metrics?: Record<string, Array<{ cvssData?: { baseSeverity?: string } }>>;
+  configurations?: Array<{ nodes?: NvdNode[] }>;
+};
+
+type NvdResponse = { vulnerabilities?: Array<{ cve: NvdCve }> };
+
+const NVD_API_URL = "https://services.nvd.nist.gov/rest/json/cves/2.0";
+const CACHE_KEY = "radar:nvd-cves:v1";
+const CACHE_TTL_MS = 10 * 60 * 1000;
 const HOME_URL = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
+
+function getCpeMatches(nodes: NvdNode[] = []): string[] {
+  return nodes.flatMap((node) => [
+    ...(node.cpeMatch ?? []).map((match) => match.criteria).filter((value): value is string => Boolean(value)),
+    ...getCpeMatches(node.nodes),
+  ]);
+}
+
+function cleanCpePart(value: string | undefined) {
+  if (!value || value === "*" || value === "-") return null;
+  return value.replace(/\\:/g, ":").replace(/_/g, " ").replace(/\\/g, "");
+}
+
+function mapNvdCase(cve: NvdCve): CaseItem {
+  const englishDescription = cve.descriptions?.find((description) => description.lang === "en")?.value ?? "";
+  const metrics = Object.values(cve.metrics ?? {}).flat();
+  const severity = metrics.find((metric) => metric.cvssData?.baseSeverity)?.cvssData?.baseSeverity ?? null;
+  const cpeParts = getCpeMatches(cve.configurations?.flatMap((configuration) => configuration.nodes ?? []))[0]?.split(":");
+  const vendor = cleanCpePart(cpeParts?.[3]);
+  const product = cleanCpePart(cpeParts?.[4]);
+  const publishedAt = cve.published ?? null;
+
+  return {
+    id: cve.id,
+    title: cve.id,
+    cve_id: cve.id,
+    summary: englishDescription || "No English description is available in NVD yet.",
+    severity,
+    company: vendor,
+    product,
+    published_at: publishedAt,
+    created_at: publishedAt ?? new Date().toISOString(),
+  };
+}
+
+function readCachedCases(): { savedAt: number; cases: CaseItem[] } | null {
+  try {
+    const stored = window.localStorage.getItem(CACHE_KEY);
+    if (!stored) return null;
+    const parsed = JSON.parse(stored) as { savedAt?: number; cases?: CaseItem[] };
+    if (typeof parsed.savedAt !== "number" || !Array.isArray(parsed.cases)) return null;
+    return { savedAt: parsed.savedAt, cases: parsed.cases };
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedCases(cases: CaseItem[]) {
+  try {
+    window.localStorage.setItem(CACHE_KEY, JSON.stringify({ savedAt: Date.now(), cases }));
+  } catch {
+    // The live feed still works when browser storage is unavailable.
+  }
+}
 
 const severityOrder: Record<string, number> = {
   CRITICAL: 0,
@@ -67,30 +138,45 @@ export default function Home() {
       setLoading(true);
       setError("");
 
-      if (!API_URL) {
-        setError("Live vulnerability data is not connected yet. This preview shows the RADAR interface only.");
+      const cached = readCachedCases();
+      if (cached && Date.now() - cached.savedAt < CACHE_TTL_MS) {
+        setCases(cached.cases);
         setLoading(false);
         return;
       }
 
       try {
-        const response = await fetch(`${API_URL}/cases/?limit=100`, {
+        const now = new Date();
+        const start = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+        const params = new URLSearchParams({
+          resultsPerPage: "100",
+          pubStartDate: start.toISOString(),
+          pubEndDate: now.toISOString(),
+          noRejected: "",
+        });
+
+        const response = await fetch(`${NVD_API_URL}?${params}`, {
           signal: controller.signal,
           cache: "no-store",
+          headers: { Accept: "application/json" },
         });
 
         if (!response.ok) {
-          throw new Error(`API returned ${response.status}`);
+          if (response.status === 403 || response.status === 429) {
+            throw new Error("NVD is rate-limiting requests. Wait briefly, then try again.");
+          }
+          throw new Error("NVD is temporarily unavailable. Try again in a moment.");
         }
 
-        const data: CaseItem[] = await response.json();
-        setCases(data);
+        const data = (await response.json()) as NvdResponse;
+        const records = (data.vulnerabilities ?? []).map(({ cve }) => mapNvdCase(cve));
+        setCases(records);
+        writeCachedCases(records);
       } catch (err) {
         if (err instanceof Error && err.name === "AbortError") return;
 
-        setError(
-          "Unable to load vulnerability data. Connect the RADAR API to activate live records."
-        );
+        setError(err instanceof Error ? err.message : "Unable to reach the NVD data feed.");
+        if (cached) setCases(cached.cases);
       } finally {
         if (!controller.signal.aborted) setLoading(false);
       }
@@ -187,13 +273,13 @@ export default function Home() {
         <div className="sidebar-bottom">
           <div className="connection-indicator">
             <span className={error ? "status-dot offline" : "status-dot"} />
-            <span>{error ? "API disconnected" : "RADAR workspace"}</span>
+            <span>{error ? "NVD feed unavailable" : "NVD vulnerability feed"}</span>
           </div>
           <div className="sidebar-footer">
             <span className="footer-avatar">R</span>
             <div>
               <strong>RADAR</strong>
-              <small>Local environment</small>
+              <small>NVD live feed</small>
             </div>
           </div>
           <div className="version-label">DEVELOPMENT BUILD · 0.1.0</div>
@@ -210,7 +296,7 @@ export default function Home() {
 
           <div className="topbar-right">
             <span className={`live-indicator ${error ? "offline" : ""}`}>
-              <span /> {loading ? "CONNECTING" : error ? "API OFFLINE" : "API ONLINE"}
+              <span /> {loading ? "CONNECTING TO NVD" : error ? "NVD FEED OFFLINE" : "NVD FEED ONLINE"}
             </span>
             <button
               className="icon-button"
@@ -422,7 +508,7 @@ export default function Home() {
                 <div>
                   <div className="section-kicker">THREAT DATABASE</div>
                   <h2>Vulnerabilities</h2>
-                  <p>Records retrieved from your RADAR database</p>
+                  <p>Recent CVEs retrieved from NVD</p>
                 </div>
                 <span className="record-count">
                   {filteredCases.length} RECORDS
@@ -538,7 +624,7 @@ export default function Home() {
                 <span>
                   Showing {filteredCases.length} of {cases.length} records
                 </span>
-                <span>Source: NVD / RADAR database</span>
+                <span>Source: NVD CVE API</span>
               </div>
             </article>
 
@@ -640,7 +726,7 @@ export default function Home() {
             <span>
               <span className="footer-radar-dot" /> RADAR INTELLIGENCE
             </span>
-            <span>Data shown reflects records currently available in your database.</span>
+            <span>Vulnerability records are fetched from NVD and cached in this browser for 10 minutes.</span>
             <span>BUILD 0.1.0</span>
           </footer>
         </div>

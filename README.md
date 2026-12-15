@@ -2,20 +2,19 @@
 
 RADAR is a cybersecurity learning project for collecting, reviewing, and tracking public vulnerability records in a dashboard.
 
-**Website preview:** https://sadeemza.github.io/RADAR/  
-The preview hosts the dashboard interface. Live vulnerability data will appear after the API and PostgreSQL database are deployed.
+**Live dashboard:** https://sadeemza.github.io/RADAR/  
+The public dashboard retrieves recent CVEs directly from the NVD API, so it works without a separately hosted backend or database. It shows up to 100 CVEs published in the last 30 days and caches the response in each browser for 10 minutes.
 
-The current version contains a Next.js frontend, a FastAPI backend, PostgreSQL storage, and a manual import flow for CVE data from the National Vulnerability Database (NVD).
+The project contains a Next.js dashboard and a FastAPI backend with PostgreSQL storage and a manual NVD import flow. The public dashboard is read-only and fetches NVD records directly; the FastAPI/PostgreSQL service is available for local development but is not hosted.
 
 ## Features in the current code
 
-- Search CVE records by identifier, title, vendor, product, or summary.
-- Filter records by severity.
-- Store CVE records in PostgreSQL.
-- Manually import and update CVE records from NVD.
-- Keep public API reads available while protecting write and import endpoints with an optional admin bearer key.
+- Browse recent NVD CVEs with CVSS severity, affected vendor and product, and publication date.
+- Search by CVE identifier, vendor, product, or description; filter by severity.
+- Open the original NVD record from each CVE detail panel.
+- Use the optional FastAPI/PostgreSQL backend locally to store records and manually import NVD data.
 
-Scheduled imports, user accounts, and a production API/database deployment are not included.
+Scheduled imports, user accounts, and a hosted write-enabled API/database are not included.
 
 ## Project structure
 
@@ -29,7 +28,7 @@ RADAR/
 
 ## Run locally
 
-### 1. Configure PostgreSQL and the API
+### Optional: run the FastAPI backend locally
 
 From the repository root, create a local environment file from the example and set `DATABASE_URL` to your PostgreSQL database. Keep `.env` private and out of Git.
 
@@ -50,7 +49,7 @@ python -m uvicorn app.main:app --reload
 
 The API runs at `http://127.0.0.1:8000`; interactive API documentation is at `/docs`.
 
-### 2. Start the dashboard
+### Start the dashboard
 
 In a second terminal:
 
@@ -60,7 +59,7 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:3000`. The dashboard reads from `NEXT_PUBLIC_RADAR_API_URL`; it defaults to the local API above.
+Open `http://localhost:3000`. The dashboard retrieves the public NVD feed directly. The API can be run separately for local database and import development.
 
 ## Configuration
 
@@ -71,9 +70,7 @@ Backend settings are read from environment variables. See `.env.example` for the
 - `ADMIN_API_KEY`: optional strong secret. If set, send it as `Authorization: Bearer <key>` to create or import records. If unset, write operations stay disabled.
 - `NVD_API_KEY`: optional API key sent to NVD when importing records.
 
-For a hosted version, deploy the frontend, API, and PostgreSQL database as separate services. Set `NEXT_PUBLIC_RADAR_API_URL` to the public API address and configure `CORS_ORIGINS` for the dashboard domain.
-
-The repository includes a `Dockerfile` and `render.yaml` for the API service. The Pages workflow reads `NEXT_PUBLIC_RADAR_API_URL` from the repository's Actions variables and rebuilds the dashboard when it changes. The API creates the initial database tables at startup. Set `DATABASE_URL` and any optional API keys through the hosting provider's environment settings.
+GitHub Pages builds and deploys the read-only dashboard automatically when frontend files change. The FastAPI backend includes a `Dockerfile`; connecting it to a public database and enabling writes requires a separate hosting setup.
 
 ## Security and data
 
