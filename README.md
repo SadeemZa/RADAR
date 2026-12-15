@@ -73,7 +73,7 @@ Backend settings are read from environment variables. See `.env.example` for the
 
 For a hosted version, deploy the frontend, API, and PostgreSQL database as separate services. Set `NEXT_PUBLIC_RADAR_API_URL` to the public API address and configure `CORS_ORIGINS` for the dashboard domain.
 
-The repository includes a `Dockerfile` for the API service. It creates the initial database tables at container startup; provide `DATABASE_URL`, `CORS_ORIGINS`, and any required API keys through the hosting provider's environment settings. The Next.js dashboard can be deployed separately.
+The repository includes a `Dockerfile` and `render.yaml` for the API service. The Pages workflow reads `NEXT_PUBLIC_RADAR_API_URL` from the repository's Actions variables and rebuilds the dashboard when it changes. The API creates the initial database tables at startup. Set `DATABASE_URL` and any optional API keys through the hosting provider's environment settings.
 
 ## Security and data
 

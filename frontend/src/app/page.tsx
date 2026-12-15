@@ -89,7 +89,7 @@ export default function Home() {
         if (err instanceof Error && err.name === "AbortError") return;
 
         setError(
-          "Unable to connect to RADAR API. Make sure the backend is running."
+          "Unable to load vulnerability data. Connect the RADAR API to activate live records."
         );
       } finally {
         if (!controller.signal.aborted) setLoading(false);
