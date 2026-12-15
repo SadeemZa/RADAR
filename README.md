@@ -2,6 +2,9 @@
 
 RADAR is a cybersecurity learning project for collecting, reviewing, and tracking public vulnerability records in a dashboard.
 
+**Website preview:** https://sadeemza.github.io/RADAR/  
+The preview hosts the dashboard interface. Live vulnerability data will appear after the API and PostgreSQL database are deployed.
+
 The current version contains a Next.js frontend, a FastAPI backend, PostgreSQL storage, and a manual import flow for CVE data from the National Vulnerability Database (NVD).
 
 ## Features in the current code
@@ -12,7 +15,7 @@ The current version contains a Next.js frontend, a FastAPI backend, PostgreSQL s
 - Manually import and update CVE records from NVD.
 - Keep public API reads available while protecting write and import endpoints with an optional admin bearer key.
 
-Scheduled imports, user accounts, and a production deployment are not included.
+Scheduled imports, user accounts, and a production API/database deployment are not included.
 
 ## Project structure
 

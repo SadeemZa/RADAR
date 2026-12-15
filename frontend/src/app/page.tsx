@@ -16,6 +16,7 @@ type CaseItem = {
 };
 
 const API_URL = (process.env.NEXT_PUBLIC_RADAR_API_URL ?? "http://127.0.0.1:8000").replace(/\/$/, "");
+const HOME_URL = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 
 const severityOrder: Record<string, number> = {
   CRITICAL: 0,
@@ -65,6 +66,12 @@ export default function Home() {
     async function loadCases() {
       setLoading(true);
       setError("");
+
+      if (!API_URL) {
+        setError("Live vulnerability data is not connected yet. This preview shows the RADAR interface only.");
+        setLoading(false);
+        return;
+      }
 
       try {
         const response = await fetch(`${API_URL}/cases/?limit=100`, {
@@ -144,7 +151,7 @@ export default function Home() {
   return (
     <main className="radar-app">
       <aside className="sidebar">
-        <a className="brand" href="/" aria-label="RADAR home">
+        <a className="brand" href={`${HOME_URL}/`} aria-label="RADAR home">
           <span className="brand-mark">
             <span />
             <span />
