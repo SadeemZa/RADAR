@@ -341,6 +341,15 @@ select:focus-visible {
   box-shadow: 0 0 9px #50d5ad90;
 }
 
+.live-indicator.offline {
+  color: #ff8991;
+}
+
+.live-indicator.offline > span {
+  background: var(--red);
+  box-shadow: 0 0 9px #ff5c6890;
+}
+
 .icon-button {
   display: grid;
   width: 33px;

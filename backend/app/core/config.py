@@ -16,9 +16,8 @@ class Settings(BaseSettings):
     database_url: str
 
     nvd_api_key: str | None = None
-    llm_api_key: str | None = None
-    telegram_bot_token: str | None = None
-    telegram_chat_id: str | None = None
+    admin_api_key: str | None = None
+    cors_origins: list[str] = ["http://localhost:3000", "http://127.0.0.1:3000"]
 
     model_config = SettingsConfigDict(
         env_file=BASE_DIR / ".env",

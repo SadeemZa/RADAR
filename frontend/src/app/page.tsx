@@ -15,7 +15,7 @@ type CaseItem = {
   created_at: string;
 };
 
-const API_URL = "http://127.0.0.1:8000";
+const API_URL = (process.env.NEXT_PUBLIC_RADAR_API_URL ?? "http://127.0.0.1:8000").replace(/\/$/, "");
 
 const severityOrder: Record<string, number> = {
   CRITICAL: 0,
@@ -202,8 +202,8 @@ export default function Home() {
           </div>
 
           <div className="topbar-right">
-            <span className="live-indicator">
-              <span /> LIVE API
+            <span className={`live-indicator ${error ? "offline" : ""}`}>
+              <span /> {loading ? "CONNECTING" : error ? "API OFFLINE" : "API ONLINE"}
             </span>
             <button
               className="icon-button"

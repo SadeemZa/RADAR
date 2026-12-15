@@ -1,5 +1,6 @@
 import httpx
 
+from app.core.config import get_settings
 from app.schemas.case import CaseCreate
 
 
@@ -15,11 +16,14 @@ async def fetch_cves(limit: int = 5) -> dict:
     params = {
         "resultsPerPage": limit,
     }
+    api_key = get_settings().nvd_api_key
+    headers = {"apiKey": api_key} if api_key else {}
 
     async with httpx.AsyncClient(timeout=30.0) as client:
         response = await client.get(
             NVD_API_URL,
             params=params,
+            headers=headers,
         )
         response.raise_for_status()
 

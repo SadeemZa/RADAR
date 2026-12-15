@@ -2,8 +2,10 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.routes.cases import router as cases_router
+from app.core.config import get_settings
 from app.database import check_database_connection
 
+settings = get_settings()
 
 app = FastAPI(
     title="RADAR API",
@@ -11,16 +13,13 @@ app = FastAPI(
     version="0.1.0",
 )
 
-# Allow the local Next.js frontend to communicate with the API.
+# Allow the configured frontend origins to communicate with the API.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:3000",
-        "http://127.0.0.1:3000",
-    ],
+    allow_origins=settings.cors_origins,
     allow_credentials=False,
     allow_methods=["GET", "POST", "OPTIONS"],
-    allow_headers=["Content-Type"],
+    allow_headers=["Authorization", "Content-Type"],
 )
 
 app.include_router(cases_router)

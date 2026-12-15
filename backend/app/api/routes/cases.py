@@ -1,7 +1,10 @@
-from fastapi import APIRouter, Depends, Query
+import secrets
+
+from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.database import SessionLocal
 from app.models import Case
 from app.schemas.case import CaseCreate, CaseResponse
@@ -9,6 +12,17 @@ from app.services.nvd_service import import_cves
 
 
 router = APIRouter(prefix="/cases", tags=["Cases"])
+
+
+def require_admin_key(authorization: str | None = Header(default=None)) -> None:
+    """Keep public deployments read-only unless a valid admin key is configured."""
+    expected_key = get_settings().admin_api_key
+    if not expected_key:
+        raise HTTPException(status_code=503, detail="Write operations are disabled.")
+
+    scheme, _, supplied_key = (authorization or "").partition(" ")
+    if scheme.lower() != "bearer" or not secrets.compare_digest(supplied_key, expected_key):
+        raise HTTPException(status_code=401, detail="Admin authorization required.")
 
 
 def get_db():
@@ -57,7 +71,7 @@ def get_cases(
     return db.scalars(query).all()
 
 
-@router.post("/", response_model=CaseResponse)
+@router.post("/", response_model=CaseResponse, dependencies=[Depends(require_admin_key)])
 def create_case(case_data: CaseCreate, db: Session = Depends(get_db)):
     case = Case(**case_data.model_dump())
     db.add(case)
@@ -68,6 +82,7 @@ def create_case(case_data: CaseCreate, db: Session = Depends(get_db)):
 
 @router.post("/import/nvd")
 async def import_nvd_cases(
+    _: None = Depends(require_admin_key),
     limit: int = Query(default=5, ge=1, le=100),
     db: Session = Depends(get_db),
 ):

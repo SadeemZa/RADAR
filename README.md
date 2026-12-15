@@ -1,78 +1,83 @@
-# RADAR 📡
+# RADAR
 
-### Cybersecurity Intelligence & Vulnerability Tracking Platform
+RADAR is a cybersecurity learning project for collecting, reviewing, and tracking public vulnerability records in a dashboard.
 
-RADAR is a cybersecurity project that helps organize, track, and explore security vulnerabilities through an interactive dashboard.
+The current version contains a Next.js frontend, a FastAPI backend, PostgreSQL storage, and a manual import flow for CVE data from the National Vulnerability Database (NVD).
 
-The platform uses FastAPI, PostgreSQL, and the National Vulnerability Database (NVD) API to collect and manage CVE records.
+## Features in the current code
 
-## Features
+- Search CVE records by identifier, title, vendor, product, or summary.
+- Filter records by severity.
+- Store CVE records in PostgreSQL.
+- Manually import and update CVE records from NVD.
+- Keep public API reads available while protecting write and import endpoints with an optional admin bearer key.
 
-- Interactive vulnerability dashboard.
-- Import vulnerability data from NVD.
-- Search and filter vulnerabilities.
-- Filter records by severity and vendor.
-- Store vulnerability records in PostgreSQL.
-- REST API built with FastAPI.
-- Update existing CVE records and prevent duplicates.
+Scheduled imports, user accounts, and a production deployment are not included.
 
-## Tech Stack
-
-**Backend**
-- Python
-- FastAPI
-- SQLAlchemy
-- PostgreSQL
-
-**Frontend**
-- Next.js
-- React
-- TypeScript
-- CSS
-
-**Data Source**
-- National Vulnerability Database (NVD)
-
-## Project Structure
+## Project structure
 
 ```text
 RADAR/
-├── backend/
-│   ├── app/
-│   └── requirements.txt
-├── frontend/
-│   └── src/
-├── .env.example
-├── .gitignore
+├── backend/       FastAPI app, database models, and NVD collector
+├── frontend/      Next.js dashboard
+├── .env.example   Safe environment-variable template
 └── README.md
+```
 
-Getting Started
-Backend
-Open a terminal and run:
+## Run locally
+
+### 1. Configure PostgreSQL and the API
+
+From the repository root, create a local environment file from the example and set `DATABASE_URL` to your PostgreSQL database. Keep `.env` private and out of Git.
+
+```sh
+cp .env.example .env
+```
+
+Then install and start the API:
+
+```sh
 cd backend
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
+python -m app.create_tables
 python -m uvicorn app.main:app --reload
+```
 
-API: http://127.0.0.1:8000
-API Documentation: http://127.0.0.1:8000/docs
-Frontend
-Open another terminal and run:
+The API runs at `http://127.0.0.1:8000`; interactive API documentation is at `/docs`.
+
+### 2. Start the dashboard
+
+In a second terminal:
+
+```sh
 cd frontend
 npm install
 npm run dev
+```
 
-Dashboard: http://localhost:3000
-NVD Integration
-RADAR supports manually importing CVE records from the NVD API.
-Automatic scheduled imports are not implemented yet.
-Security
-- Sensitive credentials must remain in environment variables.
-- Never upload .env files or database passwords to GitHub.
-- Configure the database connection before running the backend.
-Development Status
-RADAR is an ongoing cybersecurity project. The dashboard, API, database integration, vulnerability filtering, and manual NVD import have been implemented and tested locally.
-More features and improvements are planned.
-License
-This project is currently intended for educational and portfolio purposes.
+Open `http://localhost:3000`. The dashboard reads from `NEXT_PUBLIC_RADAR_API_URL`; it defaults to the local API above.
+
+## Configuration
+
+Backend settings are read from environment variables. See `.env.example` for the full list.
+
+- `DATABASE_URL`: PostgreSQL connection string.
+- `CORS_ORIGINS`: JSON array of permitted frontend origins. Add the deployed dashboard origin before launch.
+- `ADMIN_API_KEY`: optional strong secret. If set, send it as `Authorization: Bearer <key>` to create or import records. If unset, write operations stay disabled.
+- `NVD_API_KEY`: optional API key sent to NVD when importing records.
+
+For a hosted version, deploy the frontend, API, and PostgreSQL database as separate services. Set `NEXT_PUBLIC_RADAR_API_URL` to the public API address and configure `CORS_ORIGINS` for the dashboard domain.
+
+The repository includes a `Dockerfile` for the API service. It creates the initial database tables at container startup; provide `DATABASE_URL`, `CORS_ORIGINS`, and any required API keys through the hosting provider's environment settings. The Next.js dashboard can be deployed separately.
+
+## Security and data
+
+- Never commit `.env`, database passwords, API keys, or other credentials.
+- Public vulnerability records are sourced from NVD; RADAR is an educational dashboard, not a vulnerability scanner or a substitute for vendor advisories.
+- Write and import endpoints require `ADMIN_API_KEY` when the API is exposed publicly.
+
+## License
+
+No open-source license has been selected yet. All rights remain with the project authors unless a license is added.
